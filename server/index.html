@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTTP Chat</title>
+    <style>
+        body {
+            background: #1a1a1a;
+            color: #e0e0e0;
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1,
+        h2 {
+            color: #fff;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            padding: 10px;
+            background: #2a2a2a;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        button {
+            background: #4a4a4a;
+            color: #fff;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #5a5a5a;
+        }
+
+        #status {
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        #status.success {
+            background: #2d5016;
+            color: #a0f080;
+        }
+
+        #status.error {
+            background: #5c1a1a;
+            color: #ff9999;
+        }
+
+        .message {
+            background: #2a2a2a;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 3px solid #666;
+            border-radius: 3px;
+        }
+
+        .message-username {
+            color: #4a9eff;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .message-time {
+            color: #888;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+
+        .message-text {
+            color: #e0e0e0;
+            margin-top: 5px;
+        }
+
+        .no-messages {
+            color: #666;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Simple Chat</h1>
+    <form id="form">
+        <input type="text" id="username" placeholder="Your username..." required maxlength="20">
+        <textarea id="message" rows="4" placeholder="Type your message..." required></textarea>
+        <button type="submit">Send</button>
+        <div id="status"></div>
+    </form>
+    <h2>Messages</h2>
+    <div id="messages">
+        <div class="no-messages">No messages yet.</div>
+    </div>
+
+    <script>
+        const form = document.getElementById('form');
+        const usernameInput = document.getElementById('username');
+        const messageInput = document.getElementById('message');
+        const statusDiv = document.getElementById('status');
+        const messagesDiv = document.getElementById('messages');
+
+        usernameInput.value = localStorage.getItem('username') || '';
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = usernameInput.value.trim();
+            const text = messageInput.value.trim();
+            if (!username || !text) return;
+
+            localStorage.setItem('username', username);
+
+            try {
+                const res = await fetch('/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, text })
+                });
+
+                if (res.ok) {
+                    showStatus('Sent!', 'success');
+                    messageInput.value = '';
+                    loadMessages();
+                } else {
+                    showStatus('Failed', 'error');
+                }
+            } catch {
+                showStatus('Error', 'error');
+            }
+        });
+
+        async function loadMessages() {
+            try {
+                const res = await fetch('/messages');
+                const data = await res.json();
+                messagesDiv.innerHTML = data.messages && data.messages.length > 0
+                    ? data.messages.map(m => `
+                        <div class="message">
+                            <div><span class="message-username">${esc(m.username)}</span><span class="message-time">${esc(m.timestamp)}</span></div>
+                            <div class="message-text">${esc(m.text)}</div>
+                        </div>
+                    `).join('')
+                    : '<div class="no-messages">No messages yet.</div>';
+            } catch {
+                messagesDiv.innerHTML = '<div class="no-messages">Error loading messages</div>';
+            }
+        }
+
+        function showStatus(msg, type) {
+            statusDiv.textContent = msg;
+            statusDiv.className = type;
+            statusDiv.style.display = 'block';
+            setTimeout(() => statusDiv.style.display = 'none', 3000);
+        }
+
+        function esc(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        loadMessages();
+        setInterval(loadMessages, 7000);
+    </script>
+</body>
+
+</html>
